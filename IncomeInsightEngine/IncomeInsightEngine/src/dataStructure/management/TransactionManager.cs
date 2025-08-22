@@ -27,6 +27,8 @@ namespace IncomeInsightEngine.src.dataStructure.management
     {   
         private List<Transaction> transactions = new List<Transaction>();
         private JsonTransaction jsonTransaction;
+        private JsonPartnerRename jsonPartnerRename;
+        private Dictionary<string, string> partnerRenames;
         public TransactionInformation transaktionInformation { get; }
 
         /// <summary>
@@ -41,7 +43,9 @@ namespace IncomeInsightEngine.src.dataStructure.management
         public TransactionManager()
         {
             jsonTransaction = new JsonTransaction();
-          
+            jsonPartnerRename = new JsonPartnerRename();
+            partnerRenames = jsonPartnerRename.ReadData() ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
             LoadTransactions();
 
             transaktionInformation = new TransactionInformation(transactions);
@@ -74,7 +78,14 @@ namespace IncomeInsightEngine.src.dataStructure.management
         /// </remarks>
         public bool AddTransaction(Transaction transaction)
         {
-            if (transaction == null || DoesTransactionAlreadyExists(transaction) || GetTransactionById(transaction.Id) != null)
+            if (transaction == null)
+            {
+              return false;
+            }
+
+            ApplyPartnerRenames(transaction);
+
+            if (DoesTransactionAlreadyExists(transaction) || GetTransactionById(transaction.Id) != null)
             {
               return false;
             }
@@ -103,13 +114,19 @@ namespace IncomeInsightEngine.src.dataStructure.management
 
             foreach (var transaction in data)
             {
-
-                if (transaction == null || DoesTransactionAlreadyExists(transaction) || GetTransactionById(transaction.Id) != null)
+                if (transaction == null)
                 {
                     continue;
                 }
 
-                transactions.Add(transaction);     
+                ApplyPartnerRenames(transaction);
+
+                if (DoesTransactionAlreadyExists(transaction) || GetTransactionById(transaction.Id) != null)
+                {
+                    continue;
+                }
+
+                transactions.Add(transaction);
             }
             jsonTransaction.SaveData(transactions);
             transaktionInformation.LoadData(transactions);
@@ -133,7 +150,12 @@ namespace IncomeInsightEngine.src.dataStructure.management
                 return false;
             }
 
-            transactions.AddRange(data);            
+            foreach (var transaction in data)
+            {
+                ApplyPartnerRenames(transaction);
+            }
+
+            transactions.AddRange(data);
             jsonTransaction.SaveData(transactions);
             transaktionInformation.LoadData(transactions);
             return true;
@@ -676,6 +698,41 @@ namespace IncomeInsightEngine.src.dataStructure.management
             }
             jsonTransaction.SaveData(transactions);
             transaktionInformation.LoadData(transactions);
+            SavePartnerRenameMapping(original, replacement);
+        }
+
+        private void SavePartnerRenameMapping(string original, string replacement)
+        {
+            if (partnerRenames == null)
+            {
+                partnerRenames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            }
+            string key = original ?? string.Empty;
+            partnerRenames[key] = replacement;
+            jsonPartnerRename.SaveData(partnerRenames);
+        }
+
+        private void ApplyPartnerRenames(Transaction transaction)
+        {
+            if (transaction == null || partnerRenames == null)
+            {
+                return;
+            }
+
+            foreach (var mapping in partnerRenames)
+            {
+                if (string.IsNullOrEmpty(mapping.Key))
+                {
+                    if (transaction.Partner == null)
+                    {
+                        transaction.Partner = mapping.Value;
+                    }
+                }
+                else if (transaction.Partner != null && (transaction.Partner.Equals(mapping.Key, StringComparison.OrdinalIgnoreCase) || transaction.Partner.IndexOf(mapping.Key, StringComparison.OrdinalIgnoreCase) >= 0))
+                {
+                    transaction.Partner = mapping.Value;
+                }
+            }
         }
 
         /// <summary>
