@@ -701,6 +701,14 @@ namespace IncomeInsightEngine.src.dataStructure.management
             SavePartnerRenameMapping(original, replacement);
         }
 
+        /// <summary>
+        /// Persists a partner rename mapping for reuse in future sessions.
+        /// </summary>
+        /// <param name="original">The original partner name or partial name that should be replaced. Null is stored as an empty string.</param>
+        /// <param name="replacement">The new partner name that replaces the original value.</param>
+        /// <remarks>
+        /// The mapping is stored in a case-insensitive dictionary and written to disk via <see cref="JsonPartnerRename"/>.
+        /// </remarks>
         private void SavePartnerRenameMapping(string original, string replacement)
         {
             if (partnerRenames == null)
@@ -712,6 +720,14 @@ namespace IncomeInsightEngine.src.dataStructure.management
             jsonPartnerRename.SaveData(partnerRenames);
         }
 
+        /// <summary>
+        /// Applies all stored partner rename mappings to the provided transaction.
+        /// </summary>
+        /// <param name="transaction">The transaction whose partner name should be normalized.</param>
+        /// <remarks>
+        /// If the transaction's partner matches a stored key (fully or partially, case-insensitive),
+        /// it is replaced with the mapped value. Null partner names can also be mapped using an empty string key.
+        /// </remarks>
         private void ApplyPartnerRenames(Transaction transaction)
         {
             if (transaction == null || partnerRenames == null)
